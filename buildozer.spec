@@ -18,6 +18,9 @@ fullscreen = 0
 
 android.archs = arm64-v8a
 
+android.api = 36
+android.ndk = 28c
+
 android.permissions =
 
 log_level = 2
