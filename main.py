@@ -1,653 +1,1170 @@
-import tkinter as tk
 import math
+
+from kivy.app import App
+from kivy.metrics import dp, sp
+from kivy.graphics import Color, Line
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.button import Button
+from kivy.uix.label import Label
+from kivy.uix.widget import Widget
+from kivy.core.window import Window
+
 
 # =========================================================
 # WINDOW
 # =========================================================
 
-window = tk.Tk()
-window.title("Scientific Calculator")
-window.configure(bg="#f7f7f9")
-window.geometry("400x700")
-
-last_result = False
-scientific_open = False
-angle_mode = "DEG"
-
-
-# =========================================================
-# TOP BAR
-# =========================================================
-
-top_frame = tk.Frame(
-    window,
-    bg="#f7f7f9"
-)
-
-top_frame.pack(
-    fill="x",
-    padx=10,
-    pady=(25, 0)
-)
-
-
-menu_button = tk.Button(
-    top_frame,
-    text="☰",
-    font=("Arial", 20),
-    bg="#e7e8ec",
-    fg="black",
-    bd=0,
-    relief="flat",
-    activebackground="#dcdde1"
-)
-
-menu_button.pack(side="right")
-
-
-# =========================================================
-# DISPLAY
-# =========================================================
-
-display_frame = tk.Frame(
-    window,
-    bg="#f7f7f9"
-)
-
-display_frame.pack(
-    fill="x",
-    padx=15,
-    pady=(10, 10)
-)
-
-
-expression_label = tk.Label(
-    display_frame,
-    text="",
-    font=("Arial", 22),
-    bg="#f7f7f9",
-    fg="#777777",
-    anchor="e"
-)
-
-expression_label.pack(fill="x")
-
-
-answer_label = tk.Label(
-    display_frame,
-    text="",
-    font=("Arial", 40),
-    bg="#f7f7f9",
-    fg="black",
-    anchor="e"
-)
-
-answer_label.pack(
-    fill="x",
-    pady=(3, 0)
+Window.clearcolor = (
+    0.969,
+    0.969,
+    0.976,
+    1
 )
 
 
 # =========================================================
-# CALCULATION
+# COLORS
 # =========================================================
 
-def format_result(result):
+BG = (
+    0.969,
+    0.969,
+    0.976,
+    1
+)
 
-    if isinstance(result, float):
+GRAY = (
+    0.906,
+    0.910,
+    0.925,
+    1
+)
 
-        if math.isfinite(result) and result.is_integer():
-            return str(int(result))
+WHITE = (
+    1,
+    1,
+    1,
+    1
+)
 
-        return f"{result:.12g}"
+BLACK = (
+    0,
+    0,
+    0,
+    1
+)
 
-    return str(result)
+DARK_GRAY = (
+    0.47,
+    0.47,
+    0.47,
+    1
+)
 
-
-def evaluate_expression(expression):
-
-    expression = expression.replace("×", "*")
-    expression = expression.replace("÷", "/")
-    expression = expression.replace("^", "**")
-
-    return eval(
-        expression,
-        {"__builtins__": {}},
-        {
-            "pi": math.pi,
-            "e": math.e
-        }
-    )
-
-
-def get_result():
-
-    expression = expression_label.cget("text")
-
-    if not expression:
-        return None
-
-    try:
-
-        if expression[-1] in "+-×÷^.":
-            return None
-
-        if expression.count("(") != expression.count(")"):
-            return None
-
-        return evaluate_expression(expression)
-
-    except:
-
-        return None
+ORANGE = (
+    1,
+    0.475,
+    0,
+    1
+)
 
 
-def update_answer():
+# =========================================================
+# CALCULATOR
+# =========================================================
 
-    result = get_result()
+class ScientificCalculator(BoxLayout):
 
-    if result is None:
-        answer_label.config(text="")
-    else:
-        answer_label.config(
-            text=format_result(result)
+    def __init__(self, **kwargs):
+
+        super().__init__(
+            orientation="vertical",
+            spacing=dp(3),
+            padding=[
+                dp(5),
+                dp(25),
+                dp(5),
+                dp(5)
+            ],
+            **kwargs
+        )
+
+        self.last_result = False
+        self.scientific_open = False
+        self.angle_mode = "DEG"
+
+        # =================================================
+        # TOP BAR
+        # =================================================
+
+        top_frame = BoxLayout(
+            orientation="horizontal",
+            size_hint_y=None,
+            height=dp(50),
+            padding=[
+                dp(5),
+                0
+            ]
+        )
+
+        top_frame.add_widget(
+            Widget()
         )
 
 
-# =========================================================
-# BASIC FUNCTIONS
-# =========================================================
+        # =================================================
+        # MENU BUTTON
+        # =================================================
 
-def number(n):
-
-    global last_result
-
-    if last_result:
-
-        expression_label.config(text="")
-        answer_label.config(text="")
-        last_result = False
-
-    current = expression_label.cget("text")
-
-    expression_label.config(
-        text=current + n
-    )
-
-    update_answer()
-
-
-def operator(op):
-
-    global last_result
-
-    if last_result:
-
-        result = expression_label.cget("text")
-
-        expression_label.config(
-            text=result + op
+        self.menu_button = Button(
+            text="",
+            size_hint=(None, None),
+            size=(
+                dp(55),
+                dp(50)
+            ),
+            background_normal="",
+            background_color=GRAY
         )
 
-        answer_label.config(text="")
-        last_result = False
+        self.menu_button.bind(
+            on_release=self.toggle_scientific
+        )
 
-        return
+        self.menu_icon = "menu"
 
-    current = expression_label.cget("text")
+        self.menu_button.bind(
+            pos=self.update_menu_icon,
+            size=self.update_menu_icon
+        )
 
-    if current and current[-1] in "+-×÷^":
-        current = current[:-1]
+        top_frame.add_widget(
+            self.menu_button
+        )
 
-    expression_label.config(
-        text=current + op
-    )
+        self.add_widget(
+            top_frame
+        )
 
-    update_answer()
-
-
-def clear():
-
-    global last_result
-
-    expression_label.config(text="")
-    answer_label.config(text="")
-    last_result = False
+        # Draw menu icon
+        self.update_menu_icon()
 
 
-def backspace():
+        # =================================================
+        # DISPLAY
+        # =================================================
 
-    global last_result
-
-    if last_result:
-        return
-
-    current = expression_label.cget("text")
-
-    expression_label.config(
-        text=current[:-1]
-    )
-
-    update_answer()
-
-
-def calculate():
-
-    global last_result
-
-    result = get_result()
-
-    if result is None:
-        return
-
-    expression_label.config(
-        text=format_result(result)
-    )
-
-    answer_label.config(text="")
-
-    last_result = True
+        display_frame = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            height=dp(125),
+            padding=[
+                dp(10),
+                0
+            ]
+        )
 
 
-# =========================================================
-# SCIENTIFIC FUNCTIONS
-# =========================================================
+        # Expression
+        self.expression_label = Label(
+            text="",
+            font_size=sp(22),
+            color=DARK_GRAY,
+            halign="right",
+            valign="middle",
+            size_hint_y=None,
+            height=dp(45)
+        )
 
-def scientific_result(function):
+        self.expression_label.bind(
+            size=self.update_expression_text_size
+        )
 
-    global last_result
+        display_frame.add_widget(
+            self.expression_label
+        )
 
-    try:
 
-        result = get_result()
+        # Answer
+        self.answer_label = Label(
+            text="",
+            font_size=sp(40),
+            color=BLACK,
+            halign="right",
+            valign="middle",
+            size_hint_y=None,
+            height=dp(70)
+        )
+
+        self.answer_label.bind(
+            size=self.update_answer_text_size
+        )
+
+        display_frame.add_widget(
+            self.answer_label
+        )
+
+        self.add_widget(
+            display_frame
+        )
+
+
+        # =================================================
+        # SCIENTIFIC FRAME
+        # =================================================
+
+        self.scientific_frame = GridLayout(
+            cols=4,
+            rows=4,
+            spacing=dp(2),
+            padding=dp(2),
+            size_hint_y=None,
+            height=0,
+            opacity=0,
+            disabled=True
+        )
+
+
+        # =================================================
+        # SCIENTIFIC BUTTONS
+        # =================================================
+
+        self.add_scientific_button(
+            "√",
+            self.square_root
+        )
+
+        self.add_scientific_button(
+            "x²",
+            self.square
+        )
+
+        self.add_scientific_button(
+            "xʸ",
+            self.power
+        )
+
+        self.add_scientific_button(
+            "³√",
+            self.cube_root
+        )
+
+
+        self.add_scientific_button(
+            "1/x",
+            self.reciprocal
+        )
+
+        self.add_scientific_button(
+            "log",
+            lambda instance:
+            self.logarithm("log")
+        )
+
+        self.add_scientific_button(
+            "ln",
+            lambda instance:
+            self.logarithm("ln")
+        )
+
+        self.add_scientific_button(
+            "sin",
+            lambda instance:
+            self.trig("sin")
+        )
+
+
+        self.add_scientific_button(
+            "π",
+            self.insert_pi
+        )
+
+        self.add_scientific_button(
+            "(",
+            lambda instance:
+            self.bracket("(")
+        )
+
+        self.add_scientific_button(
+            ")",
+            lambda instance:
+            self.bracket(")")
+        )
+
+        self.add_scientific_button(
+            "cos",
+            lambda instance:
+            self.trig("cos")
+        )
+
+
+        self.add_scientific_button(
+            "!",
+            self.factorial
+        )
+
+        self.add_scientific_button(
+            "±",
+            self.plus_minus
+        )
+
+        self.add_scientific_button(
+            "tan",
+            lambda instance:
+            self.trig("tan")
+        )
+
+        self.angle_button = (
+            self.add_scientific_button(
+                "DEG",
+                self.change_angle
+            )
+        )
+
+
+        self.add_widget(
+            self.scientific_frame
+        )
+
+
+        # =================================================
+        # NORMAL BUTTON FRAME
+        # =================================================
+
+        self.button_frame = GridLayout(
+            cols=4,
+            rows=5,
+            spacing=dp(3),
+            padding=dp(2)
+        )
+
+
+        # =================================================
+        # NORMAL BUTTONS
+        # =================================================
+
+        self.add_normal_button(
+            "AC",
+            self.clear,
+            GRAY
+        )
+
+        self.add_normal_button(
+            "%",
+            self.percent,
+            GRAY
+        )
+
+        self.add_normal_button(
+            "⌫",
+            self.backspace,
+            GRAY
+        )
+
+        self.add_normal_button(
+            "÷",
+            lambda instance:
+            self.operator("÷"),
+            GRAY
+        )
+
+
+        self.add_normal_button(
+            "7",
+            lambda instance:
+            self.number("7")
+        )
+
+        self.add_normal_button(
+            "8",
+            lambda instance:
+            self.number("8")
+        )
+
+        self.add_normal_button(
+            "9",
+            lambda instance:
+            self.number("9")
+        )
+
+        self.add_normal_button(
+            "×",
+            lambda instance:
+            self.operator("×"),
+            GRAY
+        )
+
+
+        self.add_normal_button(
+            "4",
+            lambda instance:
+            self.number("4")
+        )
+
+        self.add_normal_button(
+            "5",
+            lambda instance:
+            self.number("5")
+        )
+
+        self.add_normal_button(
+            "6",
+            lambda instance:
+            self.number("6")
+        )
+
+        self.add_normal_button(
+            "-",
+            lambda instance:
+            self.operator("-"),
+            GRAY
+        )
+
+
+        self.add_normal_button(
+            "1",
+            lambda instance:
+            self.number("1")
+        )
+
+        self.add_normal_button(
+            "2",
+            lambda instance:
+            self.number("2")
+        )
+
+        self.add_normal_button(
+            "3",
+            lambda instance:
+            self.number("3")
+        )
+
+        self.add_normal_button(
+            "+",
+            lambda instance:
+            self.operator("+"),
+            GRAY
+        )
+
+
+        self.add_normal_button(
+            "00",
+            lambda instance:
+            self.number("00")
+        )
+
+        self.add_normal_button(
+            "0",
+            lambda instance:
+            self.number("0")
+        )
+
+        self.add_normal_button(
+            ".",
+            lambda instance:
+            self.number(".")
+        )
+
+        self.add_normal_button(
+            "=",
+            self.calculate,
+            ORANGE,
+            WHITE
+        )
+
+
+        self.add_widget(
+            self.button_frame
+        )
+
+
+    # =====================================================
+    # MENU ICON DRAWING
+    # =====================================================
+
+    def update_menu_icon(
+        self,
+        *args
+    ):
+
+        self.menu_button.canvas.after.clear()
+
+        with self.menu_button.canvas.after:
+
+            Color(
+                0,
+                0,
+                0,
+                1
+            )
+
+            if self.menu_icon == "menu":
+
+                # Three horizontal lines
+
+                for y in (
+                    dp(17),
+                    dp(25),
+                    dp(33)
+                ):
+
+                    Line(
+                        points=[
+                            self.menu_button.x + dp(15),
+                            self.menu_button.y + y,
+
+                            self.menu_button.x + dp(40),
+                            self.menu_button.y + y
+                        ],
+                        width=2.5
+                    )
+
+            else:
+
+                # X icon
+
+                Line(
+                    points=[
+                        self.menu_button.x + dp(17),
+                        self.menu_button.y + dp(17),
+
+                        self.menu_button.x + dp(38),
+                        self.menu_button.y + dp(38)
+                    ],
+                    width=2.5
+                )
+
+                Line(
+                    points=[
+                        self.menu_button.x + dp(38),
+                        self.menu_button.y + dp(17),
+
+                        self.menu_button.x + dp(17),
+                        self.menu_button.y + dp(38)
+                    ],
+                    width=2.5
+                )
+
+
+    # =====================================================
+    # LABEL TEXT SIZE
+    # =====================================================
+
+    def update_expression_text_size(
+        self,
+        instance,
+        size
+    ):
+
+        instance.text_size = size
+
+
+    def update_answer_text_size(
+        self,
+        instance,
+        size
+    ):
+
+        instance.text_size = size
+
+
+    # =====================================================
+    # BUTTON CREATORS
+    # =====================================================
+
+    def add_scientific_button(
+        self,
+        text,
+        command
+    ):
+
+        button = Button(
+            text=text,
+            font_size=sp(15),
+            background_normal="",
+            background_color=GRAY,
+            color=BLACK
+        )
+
+        button.bind(
+            on_release=command
+        )
+
+        self.scientific_frame.add_widget(
+            button
+        )
+
+        return button
+
+
+    def add_normal_button(
+        self,
+        text,
+        command,
+        bg=WHITE,
+        fg=BLACK
+    ):
+
+        button = Button(
+            text=text,
+            font_size=sp(20),
+            background_normal="",
+            background_color=bg,
+            color=fg
+        )
+
+        button.bind(
+            on_release=command
+        )
+
+        self.button_frame.add_widget(
+            button
+        )
+
+
+    # =====================================================
+    # CALCULATION
+    # =====================================================
+
+    def format_result(
+        self,
+        result
+    ):
+
+        if isinstance(
+            result,
+            float
+        ):
+
+            if (
+                math.isfinite(result)
+                and result.is_integer()
+            ):
+
+                return str(
+                    int(result)
+                )
+
+            return f"{result:.12g}"
+
+        return str(result)
+
+
+    def evaluate_expression(
+        self,
+        expression
+    ):
+
+        expression = expression.replace(
+            "×",
+            "*"
+        )
+
+        expression = expression.replace(
+            "÷",
+            "/"
+        )
+
+        expression = expression.replace(
+            "^",
+            "**"
+        )
+
+        return eval(
+            expression,
+            {"__builtins__": {}},
+            {
+                "pi": math.pi,
+                "e": math.e
+            }
+        )
+
+
+    def get_result(self):
+
+        expression = (
+            self.expression_label.text
+        )
+
+        if not expression:
+            return None
+
+        try:
+
+            if expression[-1] in "+-×÷^.":
+                return None
+
+            if (
+                expression.count("(")
+                != expression.count(")")
+            ):
+
+                return None
+
+            return self.evaluate_expression(
+                expression
+            )
+
+        except:
+
+            return None
+
+
+    def update_answer(self):
+
+        result = self.get_result()
+
+        if result is None:
+
+            self.answer_label.text = ""
+
+        else:
+
+            self.answer_label.text = (
+                self.format_result(result)
+            )
+
+
+    # =====================================================
+    # BASIC FUNCTIONS
+    # =====================================================
+
+    def number(
+        self,
+        n
+    ):
+
+        if self.last_result:
+
+            self.expression_label.text = ""
+            self.answer_label.text = ""
+
+            self.last_result = False
+
+        current = (
+            self.expression_label.text
+        )
+
+        self.expression_label.text = (
+            current + n
+        )
+
+        self.update_answer()
+
+
+    def operator(
+        self,
+        op
+    ):
+
+        if self.last_result:
+
+            result = (
+                self.expression_label.text
+            )
+
+            self.expression_label.text = (
+                result + op
+            )
+
+            self.answer_label.text = ""
+
+            self.last_result = False
+
+            return
+
+        current = (
+            self.expression_label.text
+        )
+
+        if (
+            current
+            and current[-1] in "+-×÷^"
+        ):
+
+            current = current[:-1]
+
+        self.expression_label.text = (
+            current + op
+        )
+
+        self.update_answer()
+
+
+    def clear(
+        self,
+        instance=None
+    ):
+
+        self.expression_label.text = ""
+        self.answer_label.text = ""
+
+        self.last_result = False
+
+
+    def backspace(
+        self,
+        instance=None
+    ):
+
+        if self.last_result:
+            return
+
+        current = (
+            self.expression_label.text
+        )
+
+        self.expression_label.text = (
+            current[:-1]
+        )
+
+        self.update_answer()
+
+
+    def calculate(
+        self,
+        instance=None
+    ):
+
+        result = self.get_result()
 
         if result is None:
             return
 
-        result = function(result)
-
-        expression_label.config(
-            text=format_result(result)
+        self.expression_label.text = (
+            self.format_result(result)
         )
 
-        answer_label.config(text="")
+        self.answer_label.text = ""
 
-        last_result = True
-
-    except:
-
-        answer_label.config(text="Error")
+        self.last_result = True
 
 
-def square_root():
-    scientific_result(math.sqrt)
+    # =====================================================
+    # SCIENTIFIC FUNCTIONS
+    # =====================================================
 
+    def scientific_result(
+        self,
+        function
+    ):
 
-def square():
-    scientific_result(lambda x: x ** 2)
+        try:
 
+            result = self.get_result()
 
-def cube_root():
+            if result is None:
+                return
 
-    def root(x):
+            result = function(result)
 
-        if x >= 0:
-            return x ** (1 / 3)
-
-        return -((-x) ** (1 / 3))
-
-    scientific_result(root)
-
-
-def reciprocal():
-
-    def inverse(x):
-
-        if x == 0:
-            raise ValueError
-
-        return 1 / x
-
-    scientific_result(inverse)
-
-
-def plus_minus():
-    scientific_result(lambda x: -x)
-
-
-def factorial():
-
-    def fact(x):
-
-        if x < 0 or not float(x).is_integer():
-            raise ValueError
-
-        return math.factorial(int(x))
-
-    scientific_result(fact)
-
-
-def percent():
-    scientific_result(lambda x: x / 100)
-
-
-def trig(name):
-
-    def calculate_trig(x):
-
-        if name == "sin":
-
-            value = math.sin(
-                math.radians(x)
-                if angle_mode == "DEG"
-                else x
+            self.expression_label.text = (
+                self.format_result(result)
             )
 
-        elif name == "cos":
+            self.answer_label.text = ""
 
-            value = math.cos(
-                math.radians(x)
-                if angle_mode == "DEG"
-                else x
+            self.last_result = True
+
+        except:
+
+            self.answer_label.text = "Error"
+
+
+    def square_root(
+        self,
+        instance=None
+    ):
+
+        self.scientific_result(
+            math.sqrt
+        )
+
+
+    def square(
+        self,
+        instance=None
+    ):
+
+        self.scientific_result(
+            lambda x: x ** 2
+        )
+
+
+    def cube_root(
+        self,
+        instance=None
+    ):
+
+        def root(x):
+
+            if x >= 0:
+                return x ** (1 / 3)
+
+            return -(
+                (-x) ** (1 / 3)
+            )
+
+        self.scientific_result(
+            root
+        )
+
+
+    def reciprocal(
+        self,
+        instance=None
+    ):
+
+        def inverse(x):
+
+            if x == 0:
+                raise ValueError
+
+            return 1 / x
+
+        self.scientific_result(
+            inverse
+        )
+
+
+    def plus_minus(
+        self,
+        instance=None
+    ):
+
+        self.scientific_result(
+            lambda x: -x
+        )
+
+
+    def factorial(
+        self,
+        instance=None
+    ):
+
+        def fact(x):
+
+            if (
+                x < 0
+                or not float(x).is_integer()
+            ):
+
+                raise ValueError
+
+            return math.factorial(
+                int(x)
+            )
+
+        self.scientific_result(
+            fact
+        )
+
+
+    def percent(
+        self,
+        instance=None
+    ):
+
+        self.scientific_result(
+            lambda x: x / 100
+        )
+
+
+    def trig(
+        self,
+        name
+    ):
+
+        def calculate_trig(x):
+
+            if name == "sin":
+
+                value = math.sin(
+                    math.radians(x)
+                    if self.angle_mode == "DEG"
+                    else x
+                )
+
+            elif name == "cos":
+
+                value = math.cos(
+                    math.radians(x)
+                    if self.angle_mode == "DEG"
+                    else x
+                )
+
+            else:
+
+                value = math.tan(
+                    math.radians(x)
+                    if self.angle_mode == "DEG"
+                    else x
+                )
+
+            if abs(value) < 1e-12:
+
+                value = 0
+
+            return value
+
+
+        self.scientific_result(
+            calculate_trig
+        )
+
+
+    def logarithm(
+        self,
+        name
+    ):
+
+        if name == "log":
+
+            self.scientific_result(
+                math.log10
             )
 
         else:
 
-            value = math.tan(
-                math.radians(x)
-                if angle_mode == "DEG"
-                else x
+            self.scientific_result(
+                math.log
             )
 
-        if abs(value) < 1e-12:
-            value = 0
 
-        return value
+    def insert_pi(
+        self,
+        instance=None
+    ):
 
-    scientific_result(calculate_trig)
+        if self.last_result:
 
+            self.expression_label.text = ""
+            self.answer_label.text = ""
 
-def logarithm(name):
+            self.last_result = False
 
-    if name == "log":
-        scientific_result(math.log10)
-    else:
-        scientific_result(math.log)
+        current = (
+            self.expression_label.text
+        )
 
+        self.expression_label.text = (
+            current + "pi"
+        )
 
-def insert_pi():
-
-    global last_result
-
-    if last_result:
-
-        expression_label.config(text="")
-        answer_label.config(text="")
-        last_result = False
-
-    current = expression_label.cget("text")
-
-    expression_label.config(
-        text=current + "pi"
-    )
-
-    update_answer()
+        self.update_answer()
 
 
-def bracket(value):
+    def bracket(
+        self,
+        value
+    ):
 
-    global last_result
+        if self.last_result:
 
-    if last_result:
+            self.expression_label.text = ""
+            self.answer_label.text = ""
 
-        expression_label.config(text="")
-        answer_label.config(text="")
-        last_result = False
+            self.last_result = False
 
-    current = expression_label.cget("text")
+        current = (
+            self.expression_label.text
+        )
 
-    expression_label.config(
-        text=current + value
-    )
+        self.expression_label.text = (
+            current + value
+        )
 
-    update_answer()
-
-
-def power():
-    operator("^")
+        self.update_answer()
 
 
-def change_angle():
+    def power(
+        self,
+        instance=None
+    ):
 
-    global angle_mode
+        self.operator("^")
 
-    if angle_mode == "DEG":
 
-        angle_mode = "RAD"
-        angle_button.config(text="RAD")
+    def change_angle(
+        self,
+        instance=None
+    ):
 
-    else:
+        if self.angle_mode == "DEG":
 
-        angle_mode = "DEG"
-        angle_button.config(text="DEG")
+            self.angle_mode = "RAD"
+
+            self.angle_button.text = "RAD"
+
+        else:
+
+            self.angle_mode = "DEG"
+
+            self.angle_button.text = "DEG"
+
+
+    # =====================================================
+    # SHOW / HIDE SCIENTIFIC BUTTONS
+    # =====================================================
+
+    def toggle_scientific(
+        self,
+        instance=None
+    ):
+
+        if self.scientific_open:
+
+            # CLOSE
+
+            self.scientific_frame.height = 0
+
+            self.scientific_frame.opacity = 0
+
+            self.scientific_frame.disabled = True
+
+            self.menu_icon = "menu"
+
+            self.update_menu_icon()
+
+            self.scientific_open = False
+
+        else:
+
+            # OPEN
+
+            self.scientific_frame.height = dp(180)
+
+            self.scientific_frame.opacity = 1
+
+            self.scientific_frame.disabled = False
+
+            self.menu_icon = "close"
+
+            self.update_menu_icon()
+
+            self.scientific_open = True
 
 
 # =========================================================
-# SCIENTIFIC FRAME
+# APP
 # =========================================================
 
-scientific_frame = tk.Frame(
-    window,
-    bg="#f7f7f9"
-)
-
-for i in range(4):
-
-    scientific_frame.columnconfigure(
-        i,
-        weight=1
-    )
-
-
-def scientific_button(
-    text,
-    command,
-    row,
-    column
+class ScientificCalculatorApp(
+    App
 ):
 
-    button = tk.Button(
-        scientific_frame,
-        text=text,
-        command=command,
-        font=("Arial", 15),
-        bg="#e7e8ec",
-        fg="black",
-        bd=0,
-        relief="flat",
-        activebackground="#dcdde1"
-    )
+    def build(self):
 
-    button.grid(
-        row=row,
-        column=column,
-        padx=2,
-        pady=2,
-        sticky="nsew"
-    )
-
-    return button
-
-
-# =========================================================
-# SCIENTIFIC BUTTONS
-# =========================================================
-
-scientific_button("√", square_root, 0, 0)
-scientific_button("x²", square, 0, 1)
-scientific_button("xʸ", power, 0, 2)
-scientific_button("³√", cube_root, 0, 3)
-
-scientific_button("1/x", reciprocal, 1, 0)
-scientific_button("log", lambda: logarithm("log"), 1, 1)
-scientific_button("ln", lambda: logarithm("ln"), 1, 2)
-scientific_button("sin", lambda: trig("sin"), 1, 3)
-
-scientific_button("π", insert_pi, 2, 0)
-scientific_button("(", lambda: bracket("("), 2, 1)
-scientific_button(")", lambda: bracket(")"), 2, 2)
-scientific_button("cos", lambda: trig("cos"), 2, 3)
-
-scientific_button("!", factorial, 3, 0)
-scientific_button("±", plus_minus, 3, 1)
-scientific_button("tan", lambda: trig("tan"), 3, 2)
-
-angle_button = scientific_button(
-    "DEG",
-    change_angle,
-    3, 3
-)
-
-
-# =========================================================
-# NORMAL BUTTON FRAME
-# =========================================================
-
-button_frame = tk.Frame(
-    window,
-    bg="#f7f7f9"
-)
-
-button_frame.pack(
-    expand=True,
-    fill="both",
-    padx=5,
-    pady=3
-)
-
-
-for i in range(4):
-    button_frame.columnconfigure(
-        i,
-        weight=1
-    )
-
-for i in range(5):
-    button_frame.rowconfigure(
-        i,
-        weight=1
-    )
-
-
-# =========================================================
-# NORMAL BUTTON CREATOR
-# =========================================================
-
-def normal_button(
-    text,
-    command,
-    row,
-    column,
-    bg="#ffffff",
-    fg="black"
-):
-
-    button = tk.Button(
-        button_frame,
-        text=text,
-        command=command,
-        font=("Arial", 20),
-        bg=bg,
-        fg=fg,
-        bd=0,
-        relief="flat",
-        activebackground=bg,
-        activeforeground=fg
-    )
-
-    button.grid(
-        row=row,
-        column=column,
-        padx=2,
-        pady=3,
-        sticky="nsew"
-    )
-
-
-gray = "#e7e8ec"
-
-
-# =========================================================
-# NORMAL BUTTONS
-# =========================================================
-
-normal_button("AC", clear, 0, 0, gray)
-normal_button("%", percent, 0, 1, gray)
-normal_button("⌫", backspace, 0, 2, gray)
-normal_button("÷", lambda: operator("÷"), 0, 3, gray)
-
-normal_button("7", lambda: number("7"), 1, 0)
-normal_button("8", lambda: number("8"), 1, 1)
-normal_button("9", lambda: number("9"), 1, 2)
-normal_button("×", lambda: operator("×"), 1, 3, gray)
-
-normal_button("4", lambda: number("4"), 2, 0)
-normal_button("5", lambda: number("5"), 2, 1)
-normal_button("6", lambda: number("6"), 2, 2)
-normal_button("-", lambda: operator("-"), 2, 3, gray)
-
-normal_button("1", lambda: number("1"), 3, 0)
-normal_button("2", lambda: number("2"), 3, 1)
-normal_button("3", lambda: number("3"), 3, 2)
-normal_button("+", lambda: operator("+"), 3, 3, gray)
-
-normal_button("00", lambda: number("00"), 4, 0)
-normal_button("0", lambda: number("0"), 4, 1)
-normal_button(".", lambda: number("."), 4, 2)
-normal_button("=", calculate, 4, 3, "#ff7900", "white")
-
-
-# =========================================================
-# SHOW / HIDE SCIENTIFIC BUTTONS
-# =========================================================
-
-def toggle_scientific():
-
-    global scientific_open
-
-    if scientific_open:
-
-        scientific_frame.pack_forget()
-
-        menu_button.config(
-            text="☰"
+        self.title = (
+            "Scientific Calculator"
         )
 
-        scientific_open = False
-
-    else:
-
-        scientific_frame.pack(
-            fill="x",
-            padx=5,
-            pady=(0, 3),
-            before=button_frame
-        )
-
-        menu_button.config(
-            text="✕"
-        )
-
-        scientific_open = True
-
-
-menu_button.config(
-    command=toggle_scientific
-)
+        return ScientificCalculator()
 
 
 # =========================================================
 # START
 # =========================================================
 
-window.mainloop()
+ScientificCalculatorApp().run()
