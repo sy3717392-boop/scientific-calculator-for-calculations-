@@ -39,17 +39,43 @@ jobs:
             zlib1g-dev \
             libncurses5-dev \
             libncursesw5-dev \
-            cmake
+            cmake \
+            libffi-dev \
+            libssl-dev
 
       - name: Install Buildozer
         run: |
           python -m pip install --upgrade pip
           pip install buildozer cython
 
-      - name: Clean Buildozer Android files
+      - name: Clean old Buildozer files
         run: |
           rm -rf ~/.buildozer
           rm -rf .buildozer
+
+      - name: Prepare Android SDK
+        run: |
+          buildozer android debug 2>&1 | tee buildozer-setup.log || true
+
+      - name: Install Android Build Tools
+        run: |
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+
+          if [ -x "$SDK/tools/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK/tools/bin/sdkmanager"
+          elif [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          else
+            echo "sdkmanager not found"
+            find "$SDK" -name sdkmanager -type f -print
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses || true
+
+          "$SDKMANAGER" --sdk_root="$SDK" \
+            "platform-tools" \
+            "build-tools;35.0.0"
 
       - name: Build APK
         run: |
